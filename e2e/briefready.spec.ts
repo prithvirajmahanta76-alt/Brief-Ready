@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('BriefReady Static Browser-Only E2E', () => {
+  test('full workflow runs in browser with zero network requests containing request text', async ({
+    page,
+  }) => {
+    const outboundRequests: string[] = [];
+    page.on('request', (req) => {
+      const url = req.url();
+      const postData = req.postData() ?? '';
+      // Ignore initial static asset loads from localhost
+      if (!url.startsWith('http://127.0.0.1:4173/')) {
+        outboundRequests.push(`${req.method()} ${url} ${postData}`);
+      }
+      if (url.includes('/api/')) {
+        outboundRequests.push(`API_CALL:${url}`);
+      }
+      if (postData.includes('SECRET_CLIENT_PHRASE')) {
+        outboundRequests.push(`LEAKED_TEXT:${postData}`);
+      }
+    });
+
+    await page.goto('/');
+
+    // Static build must NOT show SQLite save/history controls
+    await expect(page.getByText(/Save to Database/i)).toHaveCount(0);
+
+    const textarea = page.getByLabel('Client project request input');
+    await textarea.fill(
+      'SECRET_CLIENT_PHRASE We need a simple site for our bakery with a menu page and contact form. Launch before 10 March.'
+    );
+    await page.getByRole('button', { name: 'Analyse Request' }).click();
+
+    await expect(page.getByText('Menu page')).toBeVisible();
+    await expect(page.getByText('Contact form')).toBeVisible();
+
+    // Click-to-source tracing highlights exact phrase
+    await page.getAllByRole('button', { name: /Client request:/i })[0].click();
+    await expect(page.getByTestId('source-highlight')).toBeVisible();
+
+    // Client-answer loop updates brief
+    const answerInput = page.getByLabel('Client answer for question 1');
+    await answerInput.fill('Send form messages to hello@bakery.example');
+    await page.getAllByRole('button', { name: /Apply Reply/i })[0].click();
+    await expect(page.getByText(/Recorded client reply:/i)).toBeVisible();
+
+    expect(outboundRequests).toEqual([]);
+  });
+
+  test('renders cleanly on a 360px wide phone without horizontal overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/');
+
+    await expect(page.getByText('BriefReady')).toBeVisible();
+    const hasOverflow = await page.evaluate(() => {
+      return document.documentElement.scrollWidth > document.documentElement.clientWidth;
+    });
+    expect(hasOverflow).toBe(false);
+  });
+});
