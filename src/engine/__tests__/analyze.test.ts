@@ -61,6 +61,33 @@ describe('BriefReady Analysis Engine & Evidence Lock', () => {
       .map((f) => f.title);
     expect(missingTitles.some((t) => /Deadline year/i.test(t))).toBe(true);
     expect(missingTitles.some((t) => /Where contact form messages go/i.test(t))).toBe(true);
+    expect(res.findings.filter((f) => f.classification === 'missing').every((f) => f.origin === 'not_in_request')).toBe(true);
+  });
+
+  it('quotes the whole phrase "as soon as possible" rather than only "soon"', () => {
+    const res = analyzeRequest('Build a landing page as soon as possible.');
+    const asapFinding = res.findings.find(
+      (f) => f.classification === 'unclear' && f.vagueTerms?.includes('as soon as possible')
+    );
+    expect(asapFinding).toBeDefined();
+    expect(asapFinding?.sourceSpan?.quote).toBe('as soon as possible');
+    expect(res.findings.some((f) => f.vagueTerms?.includes('soon'))).toBe(false);
+  });
+
+  it('flags non-project text while accepting short or informal real requests', () => {
+    const nonProject = analyzeRequest('I want to eat a ice cream.');
+    expect(nonProject.validation.looksLikeProjectRequest).toBe(false);
+
+    for (const realShort of [
+      'need site for shop',
+      'redo my website',
+      'pls make app for salon',
+      'fix contact form on my site',
+    ]) {
+      const res = analyzeRequest(realShort);
+      expect(res.validation.isValid).toBe(true);
+      expect(res.validation.looksLikeProjectRequest).toBe(true);
+    }
   });
 
   it('emits Not classified for unmatched sentences so nothing disappears silently', () => {

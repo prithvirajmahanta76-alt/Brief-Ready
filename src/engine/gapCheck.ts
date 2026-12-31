@@ -12,7 +12,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'purpose',
     category: 'purpose',
-    title: 'Missing: Project purpose and primary goal',
+    title: 'Project purpose and primary goal',
     detail: 'What business or user outcome this project should achieve is not stated.',
     isCovered: (findings) =>
       findings.some(
@@ -27,7 +27,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'audience',
     category: 'audience',
-    title: 'Missing: Target audience',
+    title: 'Target audience',
     detail: 'Who will use the product or visit the site is not specified.',
     isCovered: (findings) =>
       findings.some((f) => f.classification === 'confirmed' && f.category === 'audience'),
@@ -35,7 +35,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'pages',
     category: 'pages',
-    title: 'Missing: Complete page list / other pages',
+    title: 'Complete page list / other pages',
     detail: 'Full list of pages (e.g., Home, About, Menu, Contact) is not settled.',
     isCovered: (findings) =>
       findings.some(
@@ -49,7 +49,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'features',
     category: 'features',
-    title: 'Missing: Core features and form/data handling',
+    title: 'Core features and form/data handling',
     detail: 'Specific interactive features or where form/booking submissions should go are not defined.',
     isCovered: (findings) =>
       findings.some(
@@ -62,7 +62,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'content',
     category: 'content',
-    title: 'Missing: Written copy and content text',
+    title: 'Written copy and content text',
     detail: 'Who will write and supply the page text (e.g., menu text, headings, descriptions) is not confirmed.',
     isCovered: (findings) =>
       findings.some(
@@ -75,7 +75,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'design',
     category: 'design',
-    title: 'Missing: Design direction and branding',
+    title: 'Design direction and branding',
     detail: 'No brand colours, logo, typography, or reference sites have been provided.',
     isCovered: (findings) =>
       findings.some(
@@ -88,7 +88,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'deadline',
     category: 'deadline',
-    title: 'Missing: Concrete launch date',
+    title: 'Concrete launch date',
     detail: 'No specific calendar launch date or milestone schedule was confirmed.',
     isCovered: (findings) =>
       findings.some((f) => f.classification === 'confirmed' && f.category === 'deadline'),
@@ -96,7 +96,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'budget',
     category: 'budget',
-    title: 'Missing: Budget range or commercial terms',
+    title: 'Budget range or commercial terms',
     detail: 'No budget ceiling, payment schedule, or pricing expectations were stated.',
     isCovered: (findings) =>
       findings.some((f) => f.classification === 'confirmed' && f.category === 'budget'),
@@ -104,7 +104,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'hosting',
     category: 'hosting',
-    title: 'Missing: Hosting, domain, and deployment ownership',
+    title: 'Hosting, domain, and deployment ownership',
     detail: 'Where the site will be hosted and who owns/manages the domain is not specified.',
     isCovered: (findings) =>
       findings.some(
@@ -117,7 +117,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'responsibilities',
     category: 'responsibilities',
-    title: 'Missing: Remaining asset and maintenance responsibilities',
+    title: 'Remaining asset and maintenance responsibilities',
     detail: 'Ongoing maintenance and unmentioned asset ownership are not yet assigned.',
     isCovered: (findings) =>
       findings.some((f) => f.classification === 'confirmed' && f.category === 'responsibilities'),
@@ -125,7 +125,7 @@ const REQUIRED_DECISIONS: DecisionCheck[] = [
   {
     key: 'acceptance',
     category: 'acceptance',
-    title: 'Missing: Definition of done and acceptance criteria',
+    title: 'Definition of done and acceptance criteria',
     detail: 'No acceptance criteria, device/browser targets, or revision limits were stated.',
     isCovered: (findings) =>
       findings.some((f) => f.classification === 'confirmed' && f.category === 'acceptance'),
@@ -144,9 +144,9 @@ export function detectMissingGaps(existingFindings: Finding[]): Finding[] {
         detail: dim.detail,
         classification: 'missing',
         category: dim.category,
-        origin: 'added_by_you',
+        origin: 'not_in_request',
         sourceSpan: null,
-        reason: 'Important project decision not addressed in the request.',
+        reason: 'Not addressed in the request.',
       });
     }
   }
@@ -160,11 +160,11 @@ export function detectMissingGaps(existingFindings: Finding[]): Finding[] {
   ) {
     missing.push({
       id: `gap-${gapIndex++}`,
-      title: 'Missing: Deadline year',
+      title: 'Deadline year',
       detail: `Target date "${confirmedDeadlines[0].sourceSpan?.quote ?? confirmedDeadlines[0].title}" does not specify the year.`,
       classification: 'missing',
       category: 'deadline',
-      origin: 'added_by_you',
+      origin: 'not_in_request',
       sourceSpan: null,
       reason: 'Calendar date without a year can cause scheduling ambiguity.',
     });
@@ -181,11 +181,11 @@ export function detectMissingGaps(existingFindings: Finding[]): Finding[] {
   if (hasContactForm && !hasFormDestination) {
     missing.push({
       id: `gap-${gapIndex}`,
-      title: 'Missing: Where contact form messages go',
+      title: 'Where contact form messages go',
       detail: 'Contact form is requested, but the recipient email address or inbox is not specified.',
       classification: 'missing',
       category: 'features',
-      origin: 'added_by_you',
+      origin: 'not_in_request',
       sourceSpan: null,
       reason: 'Contact forms require a confirmed delivery destination.',
     });

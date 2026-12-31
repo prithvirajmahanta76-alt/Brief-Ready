@@ -13,15 +13,18 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({ questions, onRec
   const [showAll, setShowAll] = useState(false);
   const [draftAnswers, setDraftAnswers] = useState<Record<string, string>>({});
 
-  const visibleQuestions = showAll ? questions : questions.slice(0, INITIAL_VISIBLE_COUNT);
-  const hiddenCount = Math.max(0, questions.length - INITIAL_VISIBLE_COUNT);
+  const openQuestions = questions.filter((q) => !q.answered);
+  const answeredQuestions = questions.filter((q) => q.answered);
+  const visibleOpen = showAll ? openQuestions : openQuestions.slice(0, INITIAL_VISIBLE_COUNT);
+  const hiddenCount = Math.max(0, openQuestions.length - INITIAL_VISIBLE_COUNT);
+
+  const buildEmailBody = () => {
+    const lines = openQuestions.map((q, i) => `${i + 1}. ${q.question}`);
+    return `Hi,\n\nThanks for sending this over. Before we confirm the scope and timeline, could you clarify these points?\n\n${lines.join('\n\n')}\n\nThanks!`;
+  };
 
   const copyQuestions = async () => {
-    const lines = questions.map(
-      (q, i) => `${i + 1}. [${q.priority}] ${q.question}`
-    );
-    const payload = `Before we lock the scope and timeline, could you clarify these points?\n\n${lines.join('\n\n')}`;
-    await navigator.clipboard.writeText(payload);
+    await navigator.clipboard.writeText(buildEmailBody());
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -36,45 +39,62 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({ questions, onRec
   return (
     <div>
       <div className="pane-header">
-        <p className="meta-text">
-          Ranked by scope and acceptance first, then deadline and content, then preferences.
-        </p>
-        {questions.length > 0 && (
-          <button type="button" className="btn btn-outlined btn-sm" onClick={copyQuestions}>
-            {copied ? 'Copied' : 'Copy questions'}
+        <h2 className="section-title" style={{ marginBottom: 0 }}>
+          Message to send
+        </h2>
+        {openQuestions.length > 0 && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={copyQuestions}>
+            {copied ? 'Copied' : 'Copy message'}
           </button>
         )}
       </div>
 
-      {questions.length === 0 ? (
-        <p className="row-detail" style={{ padding: '16px 0' }}>
-          No open clarification questions. All tracked decisions are resolved.
+      {openQuestions.length === 0 ? (
+        <p className="finding-detail" style={{ padding: '16px 0' }}>
+          No open clarification questions remain.
         </p>
       ) : (
-        <div className="row-list">
-          {visibleQuestions.map((q, idx) => (
-            <div key={q.id} className="row-item">
-              <div className="row-meta">
-                <span className="meta-tag">
-                  #{idx + 1} • {q.priority} priority • {q.category}
-                </span>
-              </div>
-              <p className="row-title">{q.question}</p>
-              <p className="row-detail">Why this matters: {q.rationale}</p>
+        <>
+          <div className="message-draft">
+            <p>Hi,</p>
+            <p style={{ marginTop: '8px' }}>
+              Thanks for sending this over. Before we confirm the scope and timeline, could you
+              clarify these points?
+            </p>
+            <ol className="message-list">
+              {visibleOpen.map((q) => (
+                <li key={q.id}>{q.question}</li>
+              ))}
+            </ol>
+            <p>Thanks!</p>
 
-              {q.answered && q.answerText ? (
-                <p
-                  className="row-detail"
-                  style={{ marginTop: '8px', fontFamily: 'var(--font-serif)', color: 'var(--confirmed-text)' }}
+            {hiddenCount > 0 && (
+              <div style={{ marginTop: '12px' }}>
+                <button
+                  type="button"
+                  className="btn btn-outlined btn-sm"
+                  onClick={() => setShowAll((v) => !v)}
                 >
-                  Recorded client reply: &ldquo;{q.answerText}&rdquo;
+                  {showAll
+                    ? `Show top ${INITIAL_VISIBLE_COUNT} questions`
+                    : `Show ${hiddenCount} more question${hiddenCount === 1 ? '' : 's'}`}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div style={{ marginTop: '24px' }}>
+            <h3 className="group-heading">Record client replies</h3>
+            {visibleOpen.map((q, idx) => (
+              <div key={`reply-${q.id}`} className="finding-row" style={{ borderLeftColor: 'var(--border-color)', cursor: 'default' }}>
+                <p className="finding-detail" style={{ color: 'var(--text-primary)', marginTop: 0 }}>
+                  {idx + 1}. {q.question}
                 </p>
-              ) : (
                 <div className="answer-row">
                   <input
                     type="text"
                     className="text-input"
-                    placeholder="Record client reply to update brief..."
+                    placeholder="Paste client reply here..."
                     value={draftAnswers[q.id] ?? ''}
                     onChange={(e) =>
                       setDraftAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
@@ -89,23 +109,23 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({ questions, onRec
                     Apply reply
                   </button>
                 </div>
-              )}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {answeredQuestions.length > 0 && (
+        <div style={{ marginTop: '24px' }}>
+          <h3 className="group-heading">Recorded replies ({answeredQuestions.length})</h3>
+          {answeredQuestions.map((q) => (
+            <div key={q.id} className="finding-row left-confirmed" style={{ cursor: 'default' }}>
+              <p className="finding-title" style={{ fontSize: '14px' }}>
+                {q.question}
+              </p>
+              <p className="finding-quote">Recorded client reply: &ldquo;{q.answerText}&rdquo;</p>
             </div>
           ))}
-
-          {hiddenCount > 0 && (
-            <div style={{ paddingTop: '16px' }}>
-              <button
-                type="button"
-                className="btn btn-outlined btn-sm"
-                onClick={() => setShowAll((v) => !v)}
-              >
-                {showAll
-                  ? `Show top ${INITIAL_VISIBLE_COUNT} questions`
-                  : `Show ${hiddenCount} more question${hiddenCount === 1 ? '' : 's'}`}
-              </button>
-            </div>
-          )}
         </div>
       )}
     </div>

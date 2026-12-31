@@ -36,6 +36,7 @@ const VAGUE_TERMS: Array<{ term: string; regex: RegExp; explanation: string }> =
   { term: 'nice', regex: /\bnice\b/i, explanation: 'Subjective quality term — what concrete criteria define success?' },
   { term: 'quickly', regex: /\bquickly\b/i, explanation: 'By what date must it be live?' },
   { term: 'ASAP', regex: /\basap\b/i, explanation: 'By what exact calendar date must it be live?' },
+  { term: 'as soon as possible', regex: /\bas\s+soon\s+as\s+possible\b/i, explanation: 'By what exact calendar date must it be live?' },
   { term: 'soon', regex: /\bsoon\b/i, explanation: 'By what specific date do you need this launched?' },
   { term: 'fast', regex: /\bfast\b/i, explanation: 'Does "fast" refer to delivery date or page load speed?' },
   { term: 'user-friendly', regex: /\buser[- ]friendly\b/i, explanation: 'Which usability or accessibility standards should we meet?' },
@@ -114,7 +115,7 @@ export function extractFindingsFromSegments(
           {
             id: nextId(),
             title: `Exclude: ${excludedThing}`,
-            detail: `Explicitly excluded in request: "${negMatch[0].trim()}".`,
+            detail: 'Explicitly excluded in the request.',
             classification: isHedged ? 'unclear' : 'confirmed',
             category: 'exclusion',
             origin: 'client_request',
@@ -174,7 +175,7 @@ export function extractFindingsFromSegments(
             {
               id: nextId(),
               title: pattern.label,
-              detail: `Requested in client message: "${match[0]}".`,
+              detail: '',
               classification: 'confirmed',
               category: pattern.category,
               origin: 'client_request',
@@ -222,7 +223,7 @@ export function extractFindingsFromSegments(
           {
             id: nextId(),
             title: `Launch ${deadlineMatch[0].trim()}`,
-            detail: `Target timing stated: "${deadlineMatch[0].trim()}".`,
+            detail: '',
             classification: isHedged ? 'unclear' : 'confirmed',
             category: 'deadline',
             origin: 'client_request',
@@ -247,7 +248,7 @@ export function extractFindingsFromSegments(
           {
             id: nextId(),
             title: `${resp.owner} supplies ${item}`,
-            detail: `${resp.owner} responsibility stated: "${rMatch[0].trim()}".`,
+            detail: '',
             classification: isHedged ? 'unclear' : 'confirmed',
             category: 'responsibilities',
             origin: 'client_request',
@@ -270,7 +271,7 @@ export function extractFindingsFromSegments(
           {
             id: nextId(),
             title: `Budget: ${budgetMatch[0].trim()}`,
-            detail: `Budget figure stated: "${budgetMatch[0].trim()}".`,
+            detail: '',
             classification: isHedged ? 'unclear' : 'confirmed',
             category: 'budget',
             origin: 'client_request',
@@ -298,7 +299,7 @@ export function extractFindingsFromSegments(
           {
             id: nextId(),
             title: `Constraint: ${techMatch[0].trim()}`,
-            detail: `Technical requirement stated: "${techMatch[0].trim()}".`,
+            detail: '',
             classification: isHedged ? 'unclear' : 'confirmed',
             category: 'constraint',
             origin: 'client_request',
@@ -313,14 +314,19 @@ export function extractFindingsFromSegments(
 
     // 8. Vague Language Detection -> Unclear findings
     const matchedVague = VAGUE_TERMS.filter((v) => v.regex.test(segText));
-    if (matchedVague.length > 0) {
-      for (const v of matchedVague) {
+    const hasAsapPhrase = matchedVague.some((v) => v.term === 'as soon as possible');
+    const filteredVague = hasAsapPhrase
+      ? matchedVague.filter((v) => v.term !== 'soon')
+      : matchedVague;
+    if (filteredVague.length > 0) {
+      for (const v of filteredVague) {
         const vMatch = v.regex.exec(segText);
         const vSpan = vMatch
           ? findSubSpan(requestText, segment, vMatch)
           : makeSpan(requestText, segment.startOffset, segment.endOffset);
         const category: FindingCategory =
-          ['quickly', 'ASAP', 'soon', 'fast'].includes(v.term) && !segmentHasConcreteDeadline
+          ['quickly', 'ASAP', 'as soon as possible', 'soon', 'fast'].includes(v.term) &&
+          !segmentHasConcreteDeadline
             ? 'deadline'
             : v.term === 'affordable'
               ? 'budget'

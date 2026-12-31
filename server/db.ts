@@ -354,6 +354,7 @@ export function getBriefById(db: DatabaseSync, id: string): SavedBriefRecord | n
         isEmpty: false,
         tooShort: false,
         tooLong: false,
+        looksLikeProjectRequest: true,
         wordCount: briefRow.request_text.trim().split(/\s+/).length,
         charCount: briefRow.request_text.length,
         maxLength: 20000,

@@ -32,12 +32,12 @@ test.describe('BriefReady Static Browser-Only E2E', () => {
     );
     await page.getByRole('button', { name: 'Analyse request' }).click();
 
-    await expect(page.getByRole('heading', { name: 'Menu page' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Contact form', exact: true })).toBeVisible();
+    await expect(page.getByText('Menu page', { exact: true })).toBeVisible();
+    await expect(page.getByText('Contact form', { exact: true })).toBeVisible();
 
-    // Click-to-source tracing highlights exact phrase
-    await page.getByRole('button', { name: /Client request:/i }).first().click();
-    await expect(page.getByTestId('source-highlight')).toBeVisible();
+    // Clicking an inline highlight inside the request selects it
+    await page.getByRole('button', { name: 'menu page' }).click();
+    await expect(page.getByTestId('source-highlight')).toHaveText('menu page');
 
     // Switch to Questions tab and record client reply
     await page.getByRole('tab', { name: /Questions/i }).click();

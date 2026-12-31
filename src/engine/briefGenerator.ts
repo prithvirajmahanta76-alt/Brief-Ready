@@ -3,6 +3,7 @@ import type { BriefSection, ChecklistItem, Finding } from './types';
 function originLabel(origin: Finding['origin']): string {
   if (origin === 'client_request') return 'Client request';
   if (origin === 'client_reply') return 'Client reply';
+  if (origin === 'not_in_request') return 'Not in request';
   return 'Added by you';
 }
 

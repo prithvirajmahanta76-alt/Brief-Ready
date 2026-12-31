@@ -16,7 +16,7 @@ export type FindingCategory =
   | 'constraint'
   | 'general';
 
-export type FindingOrigin = 'client_request' | 'client_reply' | 'added_by_you';
+export type FindingOrigin = 'client_request' | 'client_reply' | 'added_by_you' | 'not_in_request';
 
 export const MAX_REQUEST_LENGTH = 20000;
 
@@ -99,6 +99,7 @@ export interface InputValidation {
   isEmpty: boolean;
   tooShort: boolean;
   tooLong: boolean;
+  looksLikeProjectRequest: boolean;
   wordCount: number;
   charCount: number;
   maxLength: number;

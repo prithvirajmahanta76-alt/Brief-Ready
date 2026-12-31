@@ -12,6 +12,13 @@ import {
   type InputValidation,
 } from './types';
 
+const DIGITAL_PROJECT_SIGNAL_REGEX =
+  /\b(?:web\s*site|website|site|web\s*app|app(?:lication)?|page|pages|landing|menu|form|blog|shop|store|e-?commerce|checkout|cart|login|account|signup|sign\s*up|dashboard|portal|booking|reservation|gallery|portfolio|newsletter|cms|wordpress|shopify|webflow|react|next\.?js|figma|logo|brand(?:ing)?|design|redesign|redo|ui|ux|api|database|backend|frontend|hosting|domain|seo|mobile|ios|android|build|create|develop|launch|deploy|budget|deadline|copy|photos|images|fix|update|feature|project)\b/i;
+
+export function looksLikeDigitalProjectRequest(requestText: string): boolean {
+  return DIGITAL_PROJECT_SIGNAL_REGEX.test(requestText);
+}
+
 export function validateInput(requestText: string): InputValidation {
   const trimmed = requestText.trim();
   const charCount = requestText.length;
@@ -20,11 +27,16 @@ export function validateInput(requestText: string): InputValidation {
   const isEmpty = !trimmed;
   const tooShort = !isEmpty && wordCount < 3;
   const tooLong = charCount > MAX_REQUEST_LENGTH;
+  const looksLikeProjectRequest = !isEmpty && looksLikeDigitalProjectRequest(trimmed);
 
   if (isEmpty) {
     warnings.push('Paste a client request, email, or chat message (at least 3 words) to analyse.');
-  } else if (tooShort) {
+  } else if (tooShort && !looksLikeProjectRequest) {
     warnings.push('Request is too short to extract a brief. Paste a full sentence or message.');
+  } else if (!looksLikeProjectRequest) {
+    warnings.push(
+      'This does not appear to be a digital project request (such as a website, app, or design brief).'
+    );
   }
 
   if (tooLong) {
@@ -36,6 +48,7 @@ export function validateInput(requestText: string): InputValidation {
     isEmpty,
     tooShort,
     tooLong,
+    looksLikeProjectRequest,
     wordCount,
     charCount,
     maxLength: MAX_REQUEST_LENGTH,

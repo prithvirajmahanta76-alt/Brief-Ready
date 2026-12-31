@@ -43,6 +43,7 @@ export function App() {
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [activeSpan, setActiveSpan] = useState<SourceSpan | null>(null);
   const [pendingSelection, setPendingSelection] = useState<SourceSpan | null>(null);
+  const [bypassDomainWarning, setBypassDomainWarning] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(false);
   const [savedBriefs, setSavedBriefs] = useState<SavedBriefSummary[]>([]);
@@ -76,9 +77,17 @@ export function App() {
   }, []);
 
   const liveValidation = validateInput(requestText);
+  const needsDomainConfirm =
+    liveValidation.isValid && !liveValidation.looksLikeProjectRequest && !bypassDomainWarning;
 
-  const handleAnalyze = (textOverride?: string) => {
+  const handleAnalyze = (textOverride?: string, force = false) => {
     const targetText = textOverride ?? requestText;
+    const check = validateInput(targetText);
+    if (!check.isValid) return;
+    if (!force && !check.looksLikeProjectRequest) {
+      setBypassDomainWarning(false);
+      return;
+    }
     const next = analyzeRequest(targetText);
     setResult(next);
     setActiveTab('findings');
@@ -92,7 +101,8 @@ export function App() {
     if (!found) return;
     setRequestText(found.text);
     setActiveBriefId(null);
-    handleAnalyze(found.text);
+    setBypassDomainWarning(true);
+    handleAnalyze(found.text, true);
   };
 
   const handleSaveToDb = async () => {
@@ -135,6 +145,7 @@ export function App() {
     setActiveSpan(null);
     setPendingSelection(null);
     setActiveBriefId(null);
+    setBypassDomainWarning(false);
   };
 
   const handleEditRequest = () => {
@@ -142,6 +153,7 @@ export function App() {
     setSelectedFindingId(null);
     setActiveSpan(null);
     setPendingSelection(null);
+    setBypassDomainWarning(true);
   };
 
   const handleSelectSpan = (findingId: string, span: SourceSpan | null) => {
@@ -207,6 +219,17 @@ export function App() {
     setResult(rebuildFromFindings(result, [newFinding, ...result.findings]));
   };
 
+  const handleAnswerMissing = (findingId: string, answerText: string) => {
+    if (!result) return;
+    const updatedFindings = result.findings.map((f) =>
+      f.id === findingId ? confirmWithClientReply(f, answerText) : f
+    );
+    const updatedQuestions = result.questions.map((q) =>
+      q.linkedFindingId === findingId ? { ...q, answered: true, answerText } : q
+    );
+    setResult(rebuildFromFindings(result, updatedFindings, updatedQuestions));
+  };
+
   const handleRecordAnswer = (questionId: string, answerText: string) => {
     if (!result) return;
     const targetQ = result.questions.find((q) => q.id === questionId);
@@ -268,44 +291,26 @@ export function App() {
   };
 
   const isReviewMode = Boolean(result && result.validation.isValid);
+  const confirmedCount =
+    result?.findings.filter((f) => f.classification === 'confirmed').length ?? 0;
+  const unclearCount =
+    result?.findings.filter((f) => f.classification === 'unclear').length ?? 0;
+  const missingCount =
+    result?.findings.filter((f) => f.classification === 'missing').length ?? 0;
+  const totalBar = Math.max(1, confirmedCount + unclearCount + missingCount);
 
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-inner">
           <div className="topbar-brand">
-            <h1 className="brand-title">BriefReady</h1>
+            <h1 className="brand-logo">BriefReady</h1>
             <p className="brand-desc">
               Turn one messy project request into an honest, editable brief.
             </p>
           </div>
 
           <div className="topbar-actions">
-            <label htmlFor="sample-select" className="meta-text" style={{ position: 'absolute', left: '-9999px' }}>
-              Load sample request
-            </label>
-            <select
-              id="sample-select"
-              className="select-control"
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value) {
-                  handleSelectSample(e.target.value);
-                  e.target.value = '';
-                }
-              }}
-              aria-label="Load sample request"
-            >
-              <option value="" disabled>
-                Load sample...
-              </option>
-              {SAMPLE_REQUESTS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-
             <button type="button" className="btn btn-outlined btn-sm" onClick={handleClear}>
               Clear
             </button>
@@ -330,61 +335,152 @@ export function App() {
         )}
 
         {!isReviewMode ? (
-          <section className="start-screen" aria-labelledby="input-heading">
-            <label id="input-heading" htmlFor="request-input" className="start-label">
-              Paste client project request
-            </label>
-            <textarea
-              id="request-input"
-              className="request-textarea"
-              value={requestText}
-              onChange={(e) => setRequestText(e.target.value)}
-              maxLength={MAX_REQUEST_LENGTH + 500}
-              placeholder="Paste an email, chat message, or project notes in English..."
-              aria-label="Client project request input"
-            />
+          <section className="start-layout" aria-labelledby="input-heading">
+            <div>
+              <h2 id="input-heading" className="page-title">
+                Mark up a client request before you estimate or build.
+              </h2>
+              <div className="start-box">
+                <textarea
+                  id="request-input"
+                  className="request-textarea"
+                  value={requestText}
+                  onChange={(e) => {
+                    setRequestText(e.target.value);
+                    setBypassDomainWarning(false);
+                  }}
+                  maxLength={MAX_REQUEST_LENGTH + 500}
+                  placeholder="Paste an email, chat message, or project notes in English..."
+                  aria-label="Client project request input"
+                />
 
-            {!liveValidation.isEmpty && liveValidation.warnings.length > 0 && (
-              <div className="notice-bar" role="status">
-                {liveValidation.warnings[0]}
+                <div className="start-samples">
+                  <span className="meta-text">Try a sample:</span>
+                  <button
+                    type="button"
+                    className="btn btn-outlined btn-sm"
+                    onClick={() => handleSelectSample('bakery')}
+                  >
+                    Bakery site
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outlined btn-sm"
+                    onClick={() => handleSelectSample('minimal')}
+                  >
+                    Minimal request
+                  </button>
+                </div>
+
+                {needsDomainConfirm && (
+                  <div className="notice-bar" role="status">
+                    <span>
+                      This does not look like a digital project request (website, app, or design
+                      brief).
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-outlined btn-sm"
+                      onClick={() => {
+                        setBypassDomainWarning(true);
+                        handleAnalyze(requestText, true);
+                      }}
+                    >
+                      Analyse anyway
+                    </button>
+                  </div>
+                )}
+
+                <div className="start-footer">
+                  <span className="meta-text">
+                    English only • Runs in your browser • {liveValidation.charCount.toLocaleString()}{' '}
+                    / {MAX_REQUEST_LENGTH.toLocaleString()} characters
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => handleAnalyze(requestText, bypassDomainWarning)}
+                    disabled={!liveValidation.isValid || needsDomainConfirm}
+                  >
+                    Analyse request
+                  </button>
+                </div>
               </div>
-            )}
-
-            <div className="start-footer">
-              <span className="meta-text">
-                English only • Runs in your browser • {liveValidation.charCount.toLocaleString()} /{' '}
-                {MAX_REQUEST_LENGTH.toLocaleString()} characters
-              </span>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => handleAnalyze()}
-                disabled={!liveValidation.isValid}
-              >
-                Analyse request
-              </button>
             </div>
+
+            <aside className="worked-example" aria-label="Worked example">
+              <h3 className="section-title">How markup works</h3>
+              <p className="meta-text">
+                Every confirmed item keeps its exact quote. Vague phrases and gaps become questions.
+              </p>
+              <div className="worked-quote">
+                Build a <span className="inline-hl hl-unclear">modern</span>{' '}
+                <span className="inline-hl hl-confirmed">website</span>{' '}
+                <span className="inline-hl hl-unclear">quickly</span>.
+              </div>
+              <ul className="worked-list">
+                <li>
+                  <strong>Confirmed:</strong> Website / Web application (&ldquo;website&rdquo;)
+                </li>
+                <li>
+                  <strong>Unclear:</strong> &ldquo;modern&rdquo; (which examples show the look you
+                  mean?)
+                </li>
+                <li>
+                  <strong>Unclear:</strong> &ldquo;quickly&rdquo; (by what date must it be live?)
+                </li>
+                <li>
+                  <strong>Not in request:</strong> Pages, content, definition of done
+                </li>
+              </ul>
+            </aside>
           </section>
         ) : (
           result && (
             <>
+              <div className="summary-header">
+                <p className="summary-line">
+                  <strong>{confirmedCount} confirmed</strong> ·{' '}
+                  <strong>{unclearCount} unclear</strong> ·{' '}
+                  <strong>{missingCount} open decisions</strong>
+                </p>
+                <div className="proportional-bar" aria-hidden="true">
+                  <div
+                    className="bar-confirmed"
+                    style={{ width: `${(confirmedCount / totalBar) * 100}%` }}
+                  />
+                  <div
+                    className="bar-unclear"
+                    style={{ width: `${(unclearCount / totalBar) * 100}%` }}
+                  />
+                  <div
+                    className="bar-missing"
+                    style={{ width: `${(missingCount / totalBar) * 100}%` }}
+                  />
+                </div>
+              </div>
+
               {result.conflicts.length > 0 && (
-                <section className="notice-bar conflict" role="alert" aria-label="Detected conflicts">
-                  <strong>Potential contradictions ({result.conflicts.length}):</strong>{' '}
-                  {result.conflicts
-                    .map(
-                      (c) =>
-                        `${c.title} ("${c.quotes[0].quote}" vs "${c.quotes[1].quote}")`
-                    )
-                    .join(' • ')}
+                <section className="notice-bar" role="alert" aria-label="Detected conflicts" style={{ marginBottom: '16px', marginTop: 0 }}>
+                  <span>
+                    <strong>Potential contradictions ({result.conflicts.length}):</strong>{' '}
+                    {result.conflicts
+                      .map(
+                        (c) =>
+                          `${c.title} ("${c.quotes[0].quote}" vs "${c.quotes[1].quote}")`
+                      )
+                      .join(' • ')}
+                  </span>
                 </section>
               )}
 
               <div className="workspace-grid">
                 <SourceViewer
                   requestText={result.requestText}
+                  findings={result.findings}
+                  selectedFindingId={selectedFindingId}
                   activeSpan={activeSpan}
-                  evidenceLock={result.evidenceLock}
+                  onSelectFinding={handleSelectSpan}
                   onTextSelection={setPendingSelection}
                   onEditRequest={handleEditRequest}
                 />
@@ -407,7 +503,7 @@ export function App() {
                       className={`tab-btn ${activeTab === 'questions' ? 'active' : ''}`}
                       onClick={() => setActiveTab('questions')}
                     >
-                      Questions ({result.questions.length})
+                      Questions ({result.questions.filter((q) => !q.answered).length})
                     </button>
                     <button
                       type="button"
@@ -441,6 +537,7 @@ export function App() {
                       onEditFinding={handleEditFinding}
                       onDeleteFinding={handleDeleteFinding}
                       onAddManualFinding={handleAddManualFinding}
+                      onAnswerMissing={handleAnswerMissing}
                     />
                   )}
 

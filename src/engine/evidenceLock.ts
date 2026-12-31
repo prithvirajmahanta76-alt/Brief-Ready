@@ -61,17 +61,19 @@ export function enforceEvidenceLock(
   let addedByYouCount = 0;
 
   const sanitizedFindings = findings.map((f) => {
-    if (f.origin === 'added_by_you') {
-      addedByYouCount++;
+    if (f.origin === 'added_by_you' || f.origin === 'not_in_request') {
+      if (f.origin === 'added_by_you') {
+        addedByYouCount++;
+      }
       if (f.classification === 'confirmed') {
         violations.push(
-          `Finding "${f.title}" (${f.id}) is "Added by you" without a client quote or client reply; downgraded to unclear.`
+          `Finding "${f.title}" (${f.id}) is "${f.origin === 'not_in_request' ? 'Not in request' : 'Added by you'}" without a client quote or client reply; downgraded to unclear.`
         );
         return {
           ...f,
-          classification: 'unclear' as const,
+          classification: f.origin === 'not_in_request' ? ('missing' as const) : ('unclear' as const),
           reason:
-            'Evidence Lock: items added by you cannot be marked Confirmed unless linked to supporting words in the client request or a recorded client reply.',
+            'Evidence Lock: items not backed by client words cannot be marked Confirmed.',
         };
       }
       return f;

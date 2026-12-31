@@ -12,13 +12,16 @@ BriefReady converts unstructured client messages (from chat or email) into a str
 ## Screenshots
 
 ### Start Screen (Desktop 1440px)
-![BriefReady Start Screen](docs/screenshots/after-start-1440.png)
+![BriefReady Start Screen](docs/screenshots/v2-start-1440.png)
 
 ### Review Workspace (Desktop 1440px)
-![BriefReady Review Workspace](docs/screenshots/after-1440.png)
+![BriefReady Review Workspace](docs/screenshots/v2-findings-1440.png)
+
+### Questions & Message Draft (Desktop 1440px)
+![BriefReady Questions Tab](docs/screenshots/v3-questions-1440.png)
 
 ### Mobile Layout (360px)
-![BriefReady Mobile Layout](docs/screenshots/after-360.png)
+![BriefReady Mobile Layout](docs/screenshots/v3-findings-360.png)
 
 ---
 

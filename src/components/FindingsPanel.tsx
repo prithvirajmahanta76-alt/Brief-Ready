@@ -11,17 +11,14 @@ interface FindingsPanelProps {
   onEditFinding: (findingId: string, title: string, detail: string) => void;
   onDeleteFinding: (findingId: string) => void;
   onAddManualFinding: (title: string, detail: string, category: FindingCategory) => void;
+  onAnswerMissing: (findingId: string, answerText: string) => void;
 }
 
 function originLabel(origin: Finding['origin']): string {
   if (origin === 'client_request') return 'Client request';
   if (origin === 'client_reply') return 'Client reply';
+  if (origin === 'not_in_request') return 'Not in request';
   return 'Added by you';
-}
-
-function classificationLabel(c: Classification): string {
-  if (c === 'not_classified') return 'Not classified';
-  return c.charAt(0).toUpperCase() + c.slice(1);
 }
 
 export const FindingsPanel: React.FC<FindingsPanelProps> = ({
@@ -34,27 +31,24 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
   onEditFinding,
   onDeleteFinding,
   onAddManualFinding,
+  onAnswerMissing,
 }) => {
-  const [filter, setFilter] = useState<'all' | Classification>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDetail, setEditDetail] = useState('');
+
+  const [answeringId, setAnsweringId] = useState<string | null>(null);
+  const [answerDraft, setAnswerDraft] = useState('');
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDetail, setNewDetail] = useState('');
   const [newCategory, setNewCategory] = useState<FindingCategory>('features');
 
-  const counts = {
-    all: findings.length,
-    confirmed: findings.filter((f) => f.classification === 'confirmed').length,
-    unclear: findings.filter((f) => f.classification === 'unclear').length,
-    missing: findings.filter((f) => f.classification === 'missing').length,
-    not_classified: findings.filter((f) => f.classification === 'not_classified').length,
-  };
-
-  const visibleFindings =
-    filter === 'all' ? findings : findings.filter((f) => f.classification === filter);
+  const confirmed = findings.filter((f) => f.classification === 'confirmed');
+  const unclear = findings.filter((f) => f.classification === 'unclear');
+  const notClassified = findings.filter((f) => f.classification === 'not_classified');
+  const missing = findings.filter((f) => f.classification === 'missing');
 
   const startEdit = (f: Finding) => {
     setEditingId(f.id);
@@ -74,7 +68,7 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
     if (!newTitle.trim()) return;
     onAddManualFinding(
       newTitle.trim(),
-      newDetail.trim() || 'Added by you during review (unconfirmed until client agrees).',
+      newDetail.trim() || 'Added by you during review.',
       newCategory
     );
     setNewTitle('');
@@ -82,11 +76,146 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
     setShowAddForm(false);
   };
 
+  const handleSaveMissingAnswer = (findingId: string) => {
+    if (!answerDraft.trim()) return;
+    onAnswerMissing(findingId, answerDraft.trim());
+    setAnswerDraft('');
+    setAnsweringId(null);
+  };
+
+  const renderGroup = (label: string, items: Finding[]) => {
+    if (items.length === 0) return null;
+    return (
+      <div>
+        <h3 className="group-heading">
+          {label} ({items.length})
+        </h3>
+        {items.map((f) => {
+          const isSelected = selectedFindingId === f.id;
+          const isEditing = editingId === f.id;
+
+          return (
+            <article
+              key={f.id}
+              tabIndex={0}
+              className={`finding-row left-${f.classification} ${isSelected ? 'selected' : ''}`}
+              data-testid={`finding-${f.classification}`}
+              onClick={() => onSelectSpan(f.id, f.sourceSpan)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && e.target === e.currentTarget) {
+                  onSelectSpan(f.id, f.sourceSpan);
+                }
+              }}
+            >
+              <div className="finding-row-top">
+                <span className="finding-title">{f.title}</span>
+                <span className="finding-origin">{originLabel(f.origin)}</span>
+              </div>
+
+              {isEditing ? (
+                <div
+                  style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <input
+                    type="text"
+                    className="text-input"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    aria-label="Edit finding title"
+                  />
+                  <input
+                    type="text"
+                    className="text-input"
+                    value={editDetail}
+                    onChange={(e) => setEditDetail(e.target.value)}
+                    aria-label="Edit finding detail"
+                  />
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => saveEdit(f.id)}
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-plain btn-sm"
+                      onClick={() => setEditingId(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {f.sourceSpan && (
+                    <p className="finding-quote">&ldquo;{f.sourceSpan.quote}&rdquo;</p>
+                  )}
+                  {f.origin === 'client_reply' && f.replySpan && (
+                    <p className="finding-quote">&ldquo;{f.replySpan.quote}&rdquo;</p>
+                  )}
+                  {f.detail && <p className="finding-detail">{f.detail}</p>}
+                  {f.reason && f.reason !== f.detail && f.classification !== 'confirmed' && (
+                    <p className="finding-detail">{f.reason}</p>
+                  )}
+                </>
+              )}
+
+              <div className="row-controls" onClick={(e) => e.stopPropagation()}>
+                <label className="meta-text">
+                  Label{' '}
+                  <select
+                    className="select-control"
+                    value={f.classification}
+                    onChange={(e) => onReclassify(f.id, e.target.value as Classification)}
+                    aria-label={`Change label for ${f.title}`}
+                  >
+                    <option value="confirmed">Confirmed</option>
+                    <option value="unclear">Unclear</option>
+                    <option value="missing">Missing</option>
+                    <option value="not_classified">Not classified</option>
+                  </select>
+                </label>
+                {pendingSelection && f.classification !== 'confirmed' && (
+                  <button
+                    type="button"
+                    className="btn btn-outlined btn-sm"
+                    onClick={() => onConfirmWithSelection(f.id, pendingSelection)}
+                  >
+                    Confirm with selection
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-plain btn-sm"
+                  onClick={() => startEdit(f)}
+                  aria-label={`Edit ${f.title}`}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-plain btn-sm"
+                  onClick={() => onDeleteFinding(f.id)}
+                  aria-label={`Remove ${f.title}`}
+                >
+                  Remove
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <div>
       <div className="pane-header">
         <p className="meta-text">
-          Confirmed means the request or client reply states it, not that it is feasible or agreed.
+          Select or focus any row to change its label, edit, or remove it.
         </p>
         <button
           type="button"
@@ -98,20 +227,30 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
       </div>
 
       {pendingSelection && (
-        <div className="notice-bar" style={{ marginBottom: '16px' }}>
-          Selected text: &ldquo;{pendingSelection.quote}&rdquo; [{pendingSelection.startOffset}:
-          {pendingSelection.endOffset}]. Choose <strong>Confirm with selection</strong> on any item
-          below.
+        <div className="notice-bar" style={{ marginBottom: '16px', marginTop: 0 }}>
+          <span>
+            Selected: &ldquo;{pendingSelection.quote}&rdquo;. Select an unclear item below and click{' '}
+            <strong>Confirm with selection</strong>.
+          </span>
         </div>
       )}
 
       {showAddForm && (
-        <form className="inline-form" onSubmit={handleAddSubmit}>
-          <span className="row-title">Add note (labelled Added by you)</span>
+        <form
+          onSubmit={handleAddSubmit}
+          style={{
+            paddingBottom: '16px',
+            marginBottom: '16px',
+            borderBottom: '1px solid var(--border-color)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
           <input
             type="text"
             className="text-input"
-            placeholder="Requirement or note (e.g., Clarify hosting provider)"
+            placeholder="Note title (labelled Added by you)"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             aria-label="Manual note title"
@@ -119,12 +258,12 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
           <input
             type="text"
             className="text-input"
-            placeholder="Details or context (optional)"
+            placeholder="Details (optional)"
             value={newDetail}
             onChange={(e) => setNewDetail(e.target.value)}
             aria-label="Manual note details"
           />
-          <div className="row-actions">
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <select
               className="select-control"
               value={newCategory}
@@ -155,150 +294,56 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
         </form>
       )}
 
-      <div className="sub-filter-bar" role="tablist" aria-label="Filter findings by label">
-        {(['all', 'confirmed', 'unclear', 'missing', 'not_classified'] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={filter === tab}
-            className={`filter-btn ${filter === tab ? 'active' : ''}`}
-            onClick={() => setFilter(tab)}
-          >
-            {tab === 'all' ? 'All' : classificationLabel(tab)} ({counts[tab]})
-          </button>
-        ))}
-      </div>
+      {renderGroup('Confirmed', confirmed)}
+      {renderGroup('Unclear', unclear)}
+      {renderGroup('Not classified', notClassified)}
 
-      <div className="row-list">
-        {visibleFindings.length === 0 ? (
-          <p className="row-detail" style={{ padding: '16px 0' }}>
-            No findings with this label.
-          </p>
-        ) : (
-          visibleFindings.map((f) => {
-            const isSelected = selectedFindingId === f.id;
-            const isEditing = editingId === f.id;
-
-            return (
-              <article
-                key={f.id}
-                className={`row-item ${isSelected ? 'selected' : ''}`}
-                data-testid={`finding-${f.classification}`}
-              >
-                <div className="row-meta">
-                  <span className={`status-label status-${f.classification}`}>
-                    {classificationLabel(f.classification)}
-                  </span>
-                  <span className="meta-tag">{f.category}</span>
-                  <span className="meta-tag">• {originLabel(f.origin)}</span>
-                </div>
-
-                {isEditing ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <input
-                      type="text"
-                      className="text-input"
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      aria-label="Edit finding title"
-                    />
-                    <input
-                      type="text"
-                      className="text-input"
-                      value={editDetail}
-                      onChange={(e) => setEditDetail(e.target.value)}
-                      aria-label="Edit finding detail"
-                    />
-                    <div className="row-actions">
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => saveEdit(f.id)}>
-                        Save
-                      </button>
-                      <button type="button" className="btn btn-plain btn-sm" onClick={() => setEditingId(null)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <h3 className="row-title">{f.title}</h3>
-                    <p className="row-detail">{f.detail}</p>
-                    {f.reason && f.reason !== f.detail && f.classification !== 'confirmed' && (
-                      <p className="row-detail" style={{ marginTop: '4px' }}>
-                        {f.reason}
-                      </p>
-                    )}
-                  </>
-                )}
-
-                {f.sourceSpan && (
-                  <div>
-                    <button
-                      type="button"
-                      className="quote-btn"
-                      onClick={() => onSelectSpan(f.id, f.sourceSpan)}
-                      title="Highlight exact phrase in client request"
-                    >
-                      Client request: &ldquo;{f.sourceSpan.quote}&rdquo; [{f.sourceSpan.startOffset}:
-                      {f.sourceSpan.endOffset}]
-                    </button>
-                  </div>
-                )}
-
-                {f.origin === 'client_reply' && f.replySpan && (
-                  <p className="row-detail" style={{ marginTop: '6px', fontFamily: 'var(--font-serif)' }}>
-                    Client reply [{f.replySpan.startOffset}:{f.replySpan.endOffset}]: &ldquo;
-                    {f.replySpan.quote}&rdquo;
-                  </p>
-                )}
-
-                <div className="row-actions">
-                  <label className="meta-text">
-                    Label{' '}
-                    <select
-                      className="select-control"
-                      style={{ height: '30px', fontSize: '12px' }}
-                      value={f.classification}
-                      onChange={(e) => onReclassify(f.id, e.target.value as Classification)}
-                      aria-label={`Change label for ${f.title}`}
-                    >
-                      <option value="confirmed">Confirmed</option>
-                      <option value="unclear">Unclear</option>
-                      <option value="missing">Missing</option>
-                      <option value="not_classified">Not classified</option>
-                    </select>
-                  </label>
-                  {pendingSelection && f.classification !== 'confirmed' && (
-                    <button
-                      type="button"
-                      className="btn btn-outlined btn-sm"
-                      onClick={() => onConfirmWithSelection(f.id, pendingSelection)}
-                    >
-                      Confirm with selection
-                    </button>
-                  )}
+      {missing.length > 0 && (
+        <div>
+          <h3 className="group-heading">Open decisions — Missing ({missing.length})</h3>
+          {missing.map((m) => (
+            <div key={m.id} className="missing-row" data-testid="finding-missing">
+              <div className="missing-top">
+                <span className="finding-title">{m.title}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="finding-origin">{originLabel(m.origin)}</span>
                   <button
                     type="button"
-                    className="btn btn-plain btn-sm"
-                    onClick={() => startEdit(f)}
-                    aria-label={`Edit ${f.title}`}
+                    className="btn btn-outlined btn-sm"
+                    onClick={() => {
+                      setAnsweringId(answeringId === m.id ? null : m.id);
+                      setAnswerDraft('');
+                    }}
                   >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-plain btn-sm"
-                    onClick={() => onDeleteFinding(f.id)}
-                    aria-label={`Remove ${f.title}`}
-                  >
-                    Remove
+                    Add answer
                   </button>
                 </div>
-              </article>
-            );
-          })
-        )}
-      </div>
+              </div>
+              {m.detail && <p className="finding-detail">{m.detail}</p>}
+
+              {answeringId === m.id && (
+                <div className="answer-row">
+                  <input
+                    type="text"
+                    className="text-input"
+                    placeholder="Record client reply..."
+                    value={answerDraft}
+                    onChange={(e) => setAnswerDraft(e.target.value)}
+                    aria-label={`Answer for ${m.title}`}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handleSaveMissingAnswer(m.id)}
+                  >
+                    Save answer
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

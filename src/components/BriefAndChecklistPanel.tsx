@@ -19,7 +19,7 @@ export const BriefPanel: React.FC<BriefPanelProps> = ({
     const chkMd = checklist
       .map((c) => `- [${c.completed ? 'x' : ' '}] ${c.text}`)
       .join('\n');
-    return `# BriefReady — Project Brief\n\n${briefMd}\n\n## Action Checklist\n\n${chkMd}\n`;
+    return `# Project Brief\n\n${briefMd}\n\n## Action Checklist\n\n${chkMd}\n`;
   };
 
   const handleCopyBrief = async () => {
@@ -38,33 +38,48 @@ export const BriefPanel: React.FC<BriefPanelProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
     <div>
-      <div className="pane-header">
-        <p className="meta-text">Generated only from the structured findings list.</p>
-        <div style={{ display: 'flex', gap: '8px' }}>
+      <div className="pane-header no-print">
+        <h2 className="section-title" style={{ marginBottom: 0 }}>
+          Project brief
+        </h2>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-primary btn-sm" onClick={handleCopyBrief}>
             {copied ? 'Copied' : 'Copy Markdown'}
           </button>
           <button type="button" className="btn btn-outlined btn-sm" onClick={handleDownloadMarkdown}>
             Export .md
           </button>
+          <button type="button" className="btn btn-outlined btn-sm" onClick={handlePrint}>
+            Print
+          </button>
         </div>
       </div>
 
-      <div className="row-list">
+      <article className="brief-doc">
+        <h2 className="brief-print-only" style={{ fontSize: '24px', fontWeight: 600 }}>
+          Project Brief
+        </h2>
         {sections.map((section) => (
-          <div key={section.id} className="row-item">
-            <h3 className="row-title">{section.title}</h3>
+          <section key={section.id} className="brief-doc-section">
+            <h3 className="section-title" style={{ fontSize: '16px', marginBottom: 0 }}>
+              {section.title}
+            </h3>
             <textarea
               className="brief-textarea"
               value={section.content}
               onChange={(e) => onUpdateSection(section.id, e.target.value)}
               aria-label={section.title}
             />
-          </div>
+            <div className="brief-print-only">{section.content}</div>
+          </section>
         ))}
-      </div>
+      </article>
     </div>
   );
 };
@@ -93,7 +108,7 @@ export const ChecklistPanel: React.FC<ChecklistPanelProps> = ({
 
   return (
     <div>
-      <form onSubmit={handleAddTask} className="answer-row" style={{ marginBottom: '16px' }}>
+      <form onSubmit={handleAddTask} className="answer-row" style={{ marginBottom: '16px', marginTop: 0 }}>
         <input
           type="text"
           className="text-input"
@@ -107,7 +122,7 @@ export const ChecklistPanel: React.FC<ChecklistPanelProps> = ({
         </button>
       </form>
 
-      <div className="row-list">
+      <div>
         {checklist.map((item) => (
           <div key={item.id} className={`checklist-row ${item.completed ? 'completed' : ''}`}>
             <input
@@ -116,7 +131,7 @@ export const ChecklistPanel: React.FC<ChecklistPanelProps> = ({
               onChange={() => onToggleChecklist(item.id)}
               aria-label={item.text}
             />
-            <span style={{ flex: 1, fontSize: 'var(--text-sm)' }}>{item.text}</span>
+            <span style={{ flex: 1, fontSize: '14px' }}>{item.text}</span>
             <button
               type="button"
               className="btn btn-plain btn-sm"
