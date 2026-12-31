@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Lock, Sparkles, AlertTriangle, RotateCcw } from 'lucide-react';
 import { analyzeRequest, rebuildFromFindings, validateInput } from './engine/analyze';
 import {
   confirmWithClientReply,
@@ -19,7 +18,7 @@ import { SAMPLE_REQUESTS } from './data/samples';
 import { SourceViewer } from './components/SourceViewer';
 import { FindingsPanel } from './components/FindingsPanel';
 import { QuestionsPanel } from './components/QuestionsPanel';
-import { BriefAndChecklistPanel } from './components/BriefAndChecklistPanel';
+import { BriefPanel, ChecklistPanel } from './components/BriefAndChecklistPanel';
 import { SavedBriefsBar } from './components/SavedBriefsBar';
 import {
   checkApiHealth,
@@ -33,11 +32,14 @@ import {
 
 const LOCAL_DB_ENABLED = import.meta.env.VITE_ENABLE_LOCAL_DB === 'true';
 
+type WorkspaceTab = 'findings' | 'questions' | 'brief' | 'checklist';
+
 export function App() {
   const [requestText, setRequestText] = useState<string>(SAMPLE_REQUESTS[1].text);
   const [result, setResult] = useState<AnalysisResult | null>(() =>
     analyzeRequest(SAMPLE_REQUESTS[1].text)
   );
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('findings');
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [activeSpan, setActiveSpan] = useState<SourceSpan | null>(null);
   const [pendingSelection, setPendingSelection] = useState<SourceSpan | null>(null);
@@ -79,15 +81,18 @@ export function App() {
     const targetText = textOverride ?? requestText;
     const next = analyzeRequest(targetText);
     setResult(next);
+    setActiveTab('findings');
     setSelectedFindingId(null);
     setActiveSpan(null);
     setPendingSelection(null);
   };
 
-  const handleSelectSample = (text: string) => {
-    setRequestText(text);
+  const handleSelectSample = (sampleId: string) => {
+    const found = SAMPLE_REQUESTS.find((s) => s.id === sampleId);
+    if (!found) return;
+    setRequestText(found.text);
     setActiveBriefId(null);
-    handleAnalyze(text);
+    handleAnalyze(found.text);
   };
 
   const handleSaveToDb = async () => {
@@ -108,6 +113,7 @@ export function App() {
     setActiveTitle(record.title);
     setRequestText(record.analysis.requestText);
     setResult(record.analysis);
+    setActiveTab('findings');
     setSelectedFindingId(null);
     setActiveSpan(null);
     setPendingSelection(null);
@@ -129,6 +135,13 @@ export function App() {
     setActiveSpan(null);
     setPendingSelection(null);
     setActiveBriefId(null);
+  };
+
+  const handleEditRequest = () => {
+    setResult(null);
+    setSelectedFindingId(null);
+    setActiveSpan(null);
+    setPendingSelection(null);
   };
 
   const handleSelectSpan = (findingId: string, span: SourceSpan | null) => {
@@ -254,41 +267,48 @@ export function App() {
     });
   };
 
-  const confirmedCount =
-    result?.findings.filter((f) => f.classification === 'confirmed').length ?? 0;
-  const unclearCount =
-    result?.findings.filter((f) => f.classification === 'unclear').length ?? 0;
-  const missingCount =
-    result?.findings.filter((f) => f.classification === 'missing').length ?? 0;
+  const isReviewMode = Boolean(result && result.validation.isValid);
 
   return (
     <div className="app-shell">
-      <header className="app-header">
-        <div className="header-inner">
-          <div className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              BR
-            </div>
-            <div>
-              <h1 className="brand-title">BriefReady</h1>
-              <p className="brand-tagline">
-                Turn one messy project request into an honest, editable brief.
-              </p>
-            </div>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="topbar-brand">
+            <h1 className="brand-title">BriefReady</h1>
+            <p className="brand-desc">
+              Turn one messy project request into an honest, editable brief.
+            </p>
           </div>
 
-          <div className="header-badges">
-            <span className="privacy-pill" title="All analysis runs locally in your browser">
-              <ShieldCheck size={15} aria-hidden="true" />
-              100% Browser Analysis • Zero External APIs
-            </span>
-            <span
-              className="evidence-pill"
-              title="Confirmed items require word-for-word client request quotes or recorded client replies"
+          <div className="topbar-actions">
+            <label htmlFor="sample-select" className="meta-text" style={{ position: 'absolute', left: '-9999px' }}>
+              Load sample request
+            </label>
+            <select
+              id="sample-select"
+              className="select-control"
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value) {
+                  handleSelectSample(e.target.value);
+                  e.target.value = '';
+                }
+              }}
+              aria-label="Load sample request"
             >
-              <Lock size={14} aria-hidden="true" />
-              Evidence Lock Active
-            </span>
+              <option value="" disabled>
+                Load sample...
+              </option>
+              {SAMPLE_REQUESTS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+
+            <button type="button" className="btn btn-outlined btn-sm" onClick={handleClear}>
+              Clear
+            </button>
           </div>
         </div>
       </header>
@@ -300,6 +320,7 @@ export function App() {
             savedBriefs={savedBriefs}
             activeBriefId={activeBriefId}
             activeTitle={activeTitle}
+            canSave={isReviewMode}
             onTitleChange={setActiveTitle}
             onSave={handleSaveToDb}
             onLoad={handleLoadFromDb}
@@ -308,165 +329,154 @@ export function App() {
           />
         )}
 
-        <section className="card" aria-labelledby="input-heading">
-          <div className="card-header">
-            <h2 id="input-heading" className="card-title">
-              <Sparkles size={18} aria-hidden="true" />
-              1. Paste Client Project Request
-            </h2>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={handleClear}>
-              <RotateCcw size={14} aria-hidden="true" />
-              Clear
-            </button>
-          </div>
+        {!isReviewMode ? (
+          <section className="start-screen" aria-labelledby="input-heading">
+            <label id="input-heading" htmlFor="request-input" className="start-label">
+              Paste client project request
+            </label>
+            <textarea
+              id="request-input"
+              className="request-textarea"
+              value={requestText}
+              onChange={(e) => setRequestText(e.target.value)}
+              maxLength={MAX_REQUEST_LENGTH + 500}
+              placeholder="Paste an email, chat message, or project notes in English..."
+              aria-label="Client project request input"
+            />
 
-          <div className="sample-bar">
-            <span className="sample-label">Try a sample:</span>
-            {SAMPLE_REQUESTS.map((sample) => (
-              <button
-                key={sample.id}
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => handleSelectSample(sample.text)}
-                title={sample.description}
-              >
-                {sample.label}
-              </button>
-            ))}
-          </div>
-
-          <textarea
-            className="request-textarea"
-            value={requestText}
-            onChange={(e) => setRequestText(e.target.value)}
-            maxLength={MAX_REQUEST_LENGTH + 500}
-            placeholder="Paste an email, Slack/WhatsApp message, or informal client request in English..."
-            aria-label="Client project request input"
-          />
-
-          {liveValidation.warnings.length > 0 && (
-            <div className="warning-banner" role="status">
-              <AlertTriangle size={16} aria-hidden="true" />
-              <span>{liveValidation.warnings[0]}</span>
-            </div>
-          )}
-
-          <div className="input-footer">
-            <div className="input-meta">
-              <span>English only</span>
-              <span>•</span>
-              <span>{liveValidation.wordCount} words</span>
-              <span>•</span>
-              <span>
-                {liveValidation.charCount.toLocaleString()} / {MAX_REQUEST_LENGTH.toLocaleString()} chars
-              </span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => handleAnalyze()}
-              disabled={!liveValidation.isValid}
-            >
-              Analyse Request
-            </button>
-          </div>
-        </section>
-
-        {result && result.validation.isValid ? (
-          <>
-            <section className="stats-strip" aria-label="Analysis summary metrics">
-              <div className="stat-card">
-                <span className="stat-label">Confirmed</span>
-                <span className="stat-value teal">{confirmedCount}</span>
+            {!liveValidation.isEmpty && liveValidation.warnings.length > 0 && (
+              <div className="notice-bar" role="status">
+                {liveValidation.warnings[0]}
               </div>
-              <div className="stat-card">
-                <span className="stat-label">Unclear</span>
-                <span className="stat-value amber">{unclearCount}</span>
-              </div>
-              <div className="stat-card">
-                <span className="stat-label">Missing</span>
-                <span className="stat-value rose">{missingCount}</span>
-              </div>
-              <div className="stat-card">
-                <span className="stat-label">Questions</span>
-                <span className="stat-value">{result.questions.length}</span>
-              </div>
-              <div className="stat-card">
-                <span className="stat-label">Evidence Lock</span>
-                <span className="stat-value teal" style={{ fontSize: '0.98rem', paddingTop: '0.25rem' }}>
-                  {result.evidenceLock.passed ? 'Verified ✓' : 'Sanitized'} (
-                  {result.evidenceLock.clientRequestConfirmed} request /{' '}
-                  {result.evidenceLock.clientReplyConfirmed} reply)
-                </span>
-              </div>
-            </section>
-
-            {result.conflicts.length > 0 && (
-              <section className="conflict-banner" role="alert" aria-label="Detected conflicts">
-                <h3>
-                  <AlertTriangle size={17} aria-hidden="true" />
-                  Potential Contradictions Detected ({result.conflicts.length})
-                </h3>
-                <ul className="conflict-list">
-                  {result.conflicts.map((c) => (
-                    <li key={c.id}>
-                      <strong>{c.title}:</strong> {c.description} (&ldquo;{c.quotes[0].quote}&rdquo; vs
-                      &ldquo;{c.quotes[1].quote}&rdquo;)
-                    </li>
-                  ))}
-                </ul>
-              </section>
             )}
 
-            <div className="workspace-grid">
-              <div className="column-stack">
+            <div className="start-footer">
+              <span className="meta-text">
+                English only • Runs in your browser • {liveValidation.charCount.toLocaleString()} /{' '}
+                {MAX_REQUEST_LENGTH.toLocaleString()} characters
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => handleAnalyze()}
+                disabled={!liveValidation.isValid}
+              >
+                Analyse request
+              </button>
+            </div>
+          </section>
+        ) : (
+          result && (
+            <>
+              {result.conflicts.length > 0 && (
+                <section className="notice-bar conflict" role="alert" aria-label="Detected conflicts">
+                  <strong>Potential contradictions ({result.conflicts.length}):</strong>{' '}
+                  {result.conflicts
+                    .map(
+                      (c) =>
+                        `${c.title} ("${c.quotes[0].quote}" vs "${c.quotes[1].quote}")`
+                    )
+                    .join(' • ')}
+                </section>
+              )}
+
+              <div className="workspace-grid">
                 <SourceViewer
                   requestText={result.requestText}
                   activeSpan={activeSpan}
+                  evidenceLock={result.evidenceLock}
                   onTextSelection={setPendingSelection}
+                  onEditRequest={handleEditRequest}
                 />
-                <FindingsPanel
-                  findings={result.findings}
-                  selectedFindingId={selectedFindingId}
-                  pendingSelection={pendingSelection}
-                  onSelectSpan={handleSelectSpan}
-                  onReclassify={handleReclassify}
-                  onConfirmWithSelection={handleConfirmWithSelection}
-                  onEditFinding={handleEditFinding}
-                  onDeleteFinding={handleDeleteFinding}
-                  onAddManualFinding={handleAddManualFinding}
-                />
-              </div>
 
-              <div className="column-stack">
-                <QuestionsPanel
-                  questions={result.questions}
-                  onRecordAnswer={handleRecordAnswer}
-                />
-                <BriefAndChecklistPanel
-                  sections={result.briefSections}
-                  checklist={result.checklist}
-                  onUpdateSection={handleUpdateSection}
-                  onToggleChecklist={handleToggleChecklist}
-                  onAddChecklistItem={handleAddChecklistItem}
-                  onRemoveChecklistItem={handleRemoveChecklistItem}
-                />
+                <section className="review-pane" aria-label="Brief review workspace">
+                  <div className="workspace-tabs" role="tablist" aria-label="Review sections">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'findings'}
+                      className={`tab-btn ${activeTab === 'findings' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('findings')}
+                    >
+                      Findings ({result.findings.length})
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'questions'}
+                      className={`tab-btn ${activeTab === 'questions' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('questions')}
+                    >
+                      Questions ({result.questions.length})
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'brief'}
+                      className={`tab-btn ${activeTab === 'brief' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('brief')}
+                    >
+                      Brief ({result.briefSections.length})
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'checklist'}
+                      className={`tab-btn ${activeTab === 'checklist' ? 'active' : ''}`}
+                      onClick={() => setActiveTab('checklist')}
+                    >
+                      Checklist ({result.checklist.filter((c) => c.completed).length}/
+                      {result.checklist.length})
+                    </button>
+                  </div>
+
+                  {activeTab === 'findings' && (
+                    <FindingsPanel
+                      findings={result.findings}
+                      selectedFindingId={selectedFindingId}
+                      pendingSelection={pendingSelection}
+                      onSelectSpan={handleSelectSpan}
+                      onReclassify={handleReclassify}
+                      onConfirmWithSelection={handleConfirmWithSelection}
+                      onEditFinding={handleEditFinding}
+                      onDeleteFinding={handleDeleteFinding}
+                      onAddManualFinding={handleAddManualFinding}
+                    />
+                  )}
+
+                  {activeTab === 'questions' && (
+                    <QuestionsPanel
+                      questions={result.questions}
+                      onRecordAnswer={handleRecordAnswer}
+                    />
+                  )}
+
+                  {activeTab === 'brief' && (
+                    <BriefPanel
+                      sections={result.briefSections}
+                      checklist={result.checklist}
+                      onUpdateSection={handleUpdateSection}
+                    />
+                  )}
+
+                  {activeTab === 'checklist' && (
+                    <ChecklistPanel
+                      checklist={result.checklist}
+                      onToggleChecklist={handleToggleChecklist}
+                      onAddChecklistItem={handleAddChecklistItem}
+                      onRemoveChecklistItem={handleRemoveChecklistItem}
+                    />
+                  )}
+                </section>
               </div>
-            </div>
-          </>
-        ) : (
-          <section className="card empty-state">
-            <p style={{ margin: 0, fontSize: '0.95rem' }}>
-              Paste a client request in English above or select a sample to generate an
-              evidence-locked brief.
-            </p>
-          </section>
+            </>
+          )
         )}
       </main>
 
       <footer className="app-footer">
-        BriefReady • English only • Every confirmed point traces to the client&rsquo;s own words.
-        Missing decisions stay visible as questions.
+        BriefReady • English only • Analysis runs locally in your browser. Confirmed items trace to
+        the client&rsquo;s own words.
       </footer>
     </div>
   );

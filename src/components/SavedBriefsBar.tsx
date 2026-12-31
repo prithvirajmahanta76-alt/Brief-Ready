@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Database, FolderOpen, Save, Trash2, RefreshCw } from 'lucide-react';
 import type { SavedBriefSummary } from '../api/briefsApi';
 
 interface SavedBriefsBarProps {
@@ -7,6 +6,7 @@ interface SavedBriefsBarProps {
   savedBriefs: SavedBriefSummary[];
   activeBriefId: string | null;
   activeTitle: string;
+  canSave: boolean;
   onTitleChange: (title: string) => void;
   onSave: () => Promise<void>;
   onLoad: (id: string) => Promise<void>;
@@ -19,6 +19,7 @@ export const SavedBriefsBar: React.FC<SavedBriefsBarProps> = ({
   savedBriefs,
   activeBriefId,
   activeTitle,
+  canSave,
   onTitleChange,
   onSave,
   onLoad,
@@ -38,131 +39,93 @@ export const SavedBriefsBar: React.FC<SavedBriefsBarProps> = ({
   };
 
   return (
-    <section className="card" aria-labelledby="db-bar-heading" style={{ padding: '0.9rem 1.25rem' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <span
-            id="db-bar-heading"
-            className={`badge ${apiOnline ? 'badge-confirmed' : 'badge-category'}`}
-          >
-            <Database size={12} aria-hidden="true" />
-            {apiOnline ? 'Local SQLite Mode (127.0.0.1)' : 'Local API Offline (Browser-Only)'}
+    <section className="local-db-bar" aria-labelledby="db-bar-heading">
+      <div className="pane-header" style={{ marginBottom: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span id="db-bar-heading" className="meta-text" style={{ fontWeight: 600 }}>
+            {apiOnline ? 'Local SQLite database (127.0.0.1)' : 'Local API offline (browser-only)'}
           </span>
-
-          {apiOnline && (
+          {apiOnline && canSave && (
             <>
               <input
                 type="text"
                 className="text-input"
-                style={{ width: '210px', maxWidth: '100%' }}
-                placeholder="Brief title (e.g. Bakery Site)"
+                style={{ width: '200px', flex: 'none' }}
+                placeholder="Brief title"
                 value={activeTitle}
                 onChange={(e) => onTitleChange(e.target.value)}
                 aria-label="Brief title for saving"
               />
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-outlined btn-sm"
                 onClick={handleSaveClick}
                 disabled={saving}
               >
-                <Save size={14} aria-hidden="true" />
-                {saving ? 'Saving...' : activeBriefId ? 'Update Saved Brief' : 'Save to Database'}
+                {saving ? 'Saving...' : activeBriefId ? 'Update saved brief' : 'Save'}
               </button>
             </>
           )}
         </div>
 
         {apiOnline && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-outlined btn-sm"
               onClick={() => setShowList((v) => !v)}
             >
-              <FolderOpen size={14} aria-hidden="true" />
-              Saved Briefs ({savedBriefs.length})
+              Saved briefs ({savedBriefs.length})
             </button>
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="btn btn-plain btn-sm"
               onClick={onRefresh}
               aria-label="Refresh saved briefs"
             >
-              <RefreshCw size={14} aria-hidden="true" />
+              Refresh
             </button>
           </div>
         )}
       </div>
 
       {apiOnline && (
-        <p className="finding-detail" style={{ marginTop: '0.5rem', fontSize: '0.76rem' }}>
-          Nothing is sent or stored until you click Save. Saving stores the request text and brief
-          in a local SQLite database on this computer (<code>127.0.0.1</code>).
+        <p className="meta-text" style={{ marginTop: '8px' }}>
+          Nothing is sent or stored until you click Save. Saving stores the request text in a
+          database on this computer.
         </p>
       )}
 
       {apiOnline && showList && (
-        <div style={{ marginTop: '0.85rem', borderTop: '1px solid var(--slate-200)', paddingTop: '0.75rem' }}>
+        <div className="row-list" style={{ marginTop: '8px', borderTop: '1px solid var(--border-color)' }}>
           {savedBriefs.length === 0 ? (
-            <p className="finding-detail">
-              No briefs saved in SQLite yet. Click &ldquo;Save to Database&rdquo; to store the current brief.
+            <p className="row-detail" style={{ padding: '8px 0' }}>
+              No saved briefs yet.
             </p>
           ) : (
-            <div style={{ display: 'grid', gap: '0.5rem' }}>
-              {savedBriefs.map((b) => (
-                <div
-                  key={b.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.75rem',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: 'var(--radius-sm)',
-                    border:
-                      activeBriefId === b.id
-                        ? '1px solid var(--teal-500)'
-                        : '1px solid var(--slate-200)',
-                    background: activeBriefId === b.id ? 'var(--teal-50)' : 'var(--slate-50)',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div>
-                    <strong style={{ fontSize: '0.88rem' }}>{b.title}</strong>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--slate-500)' }}>
-                      {b.confirmedCount} confirmed • {b.unclearCount} unclear • {b.missingCount}{' '}
-                      missing • Updated {new Date(b.updatedAt).toLocaleString()}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => onLoad(b.id)}
-                    >
-                      Load
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => onDelete(b.id)}
-                      aria-label={`Delete ${b.title}`}
-                    >
-                      <Trash2 size={13} aria-hidden="true" />
-                    </button>
+            savedBriefs.map((b) => (
+              <div key={b.id} className="row-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div>
+                  <div className="row-title" style={{ fontSize: 'var(--text-sm)' }}>{b.title}</div>
+                  <div className="meta-text">
+                    {b.confirmedCount} confirmed • {b.unclearCount} unclear • {b.missingCount} missing
                   </div>
                 </div>
-              ))}
-            </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" className="btn btn-outlined btn-sm" onClick={() => onLoad(b.id)}>
+                    Load
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-plain btn-sm"
+                    onClick={() => onDelete(b.id)}
+                    aria-label={`Delete ${b.title}`}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))
           )}
         </div>
       )}

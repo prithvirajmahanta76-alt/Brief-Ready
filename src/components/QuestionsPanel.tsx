@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Copy, Check, MessageSquareWarning, Send, ChevronDown, ChevronUp } from 'lucide-react';
 import type { ClarificationQuestion } from '../engine/types';
 
 interface QuestionsPanelProps {
@@ -19,9 +18,9 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({ questions, onRec
 
   const copyQuestions = async () => {
     const lines = questions.map(
-      (q, i) => `${i + 1}. [${q.priority.toUpperCase()}] ${q.question}`
+      (q, i) => `${i + 1}. [${q.priority}] ${q.question}`
     );
-    const payload = `Hi! Before we lock the scope and timeline, could you clarify these quick questions?\n\n${lines.join('\n\n')}`;
+    const payload = `Before we lock the scope and timeline, could you clarify these points?\n\n${lines.join('\n\n')}`;
     await navigator.clipboard.writeText(payload);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -35,45 +34,39 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({ questions, onRec
   };
 
   return (
-    <section className="card" aria-labelledby="questions-heading">
-      <div className="card-header">
-        <h2 id="questions-heading" className="card-title">
-          <MessageSquareWarning size={18} aria-hidden="true" />
-          Clarification Questions ({questions.length})
-        </h2>
+    <div>
+      <div className="pane-header">
+        <p className="meta-text">
+          Ranked by scope and acceptance first, then deadline and content, then preferences.
+        </p>
         {questions.length > 0 && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={copyQuestions}>
-            {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-            {copied ? 'Copied!' : 'Copy Questions'}
+          <button type="button" className="btn btn-outlined btn-sm" onClick={copyQuestions}>
+            {copied ? 'Copied' : 'Copy questions'}
           </button>
         )}
       </div>
 
       {questions.length === 0 ? (
-        <p className="finding-detail">No open clarification questions. All tracked decisions are resolved.</p>
+        <p className="row-detail" style={{ padding: '16px 0' }}>
+          No open clarification questions. All tracked decisions are resolved.
+        </p>
       ) : (
-        <>
+        <div className="row-list">
           {visibleQuestions.map((q, idx) => (
-            <div key={q.id} className={`question-card ${q.answered ? 'answered' : ''}`}>
-              <div className="question-header">
-                <span
-                  className={`badge ${
-                    q.priority === 'high'
-                      ? 'badge-missing'
-                      : q.priority === 'medium'
-                        ? 'badge-unclear'
-                        : 'badge-category'
-                  }`}
-                >
-                  #{idx + 1} • {q.priority} priority
+            <div key={q.id} className="row-item">
+              <div className="row-meta">
+                <span className="meta-tag">
+                  #{idx + 1} • {q.priority} priority • {q.category}
                 </span>
-                <span className="badge badge-category">{q.category}</span>
               </div>
-              <p className="question-text">{q.question}</p>
-              <p className="question-rationale">Why this matters: {q.rationale}</p>
+              <p className="row-title">{q.question}</p>
+              <p className="row-detail">Why this matters: {q.rationale}</p>
 
               {q.answered && q.answerText ? (
-                <p className="finding-detail" style={{ color: 'var(--teal-700)', fontWeight: 600 }}>
+                <p
+                  className="row-detail"
+                  style={{ marginTop: '8px', fontFamily: 'var(--font-serif)', color: 'var(--confirmed-text)' }}
+                >
                   Recorded client reply: &ldquo;{q.answerText}&rdquo;
                 </p>
               ) : (
@@ -90,11 +83,10 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({ questions, onRec
                   />
                   <button
                     type="button"
-                    className="btn btn-primary btn-sm"
+                    className="btn btn-outlined btn-sm"
                     onClick={() => handleApply(q.id)}
                   >
-                    <Send size={13} aria-hidden="true" />
-                    Apply Reply
+                    Apply reply
                   </button>
                 </div>
               )}
@@ -102,27 +94,20 @@ export const QuestionsPanel: React.FC<QuestionsPanelProps> = ({ questions, onRec
           ))}
 
           {hiddenCount > 0 && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ width: '100%' }}
-              onClick={() => setShowAll((v) => !v)}
-            >
-              {showAll ? (
-                <>
-                  <ChevronUp size={14} aria-hidden="true" />
-                  Show top {INITIAL_VISIBLE_COUNT} questions
-                </>
-              ) : (
-                <>
-                  <ChevronDown size={14} aria-hidden="true" />
-                  Show {hiddenCount} more question{hiddenCount === 1 ? '' : 's'}
-                </>
-              )}
-            </button>
+            <div style={{ paddingTop: '16px' }}>
+              <button
+                type="button"
+                className="btn btn-outlined btn-sm"
+                onClick={() => setShowAll((v) => !v)}
+              >
+                {showAll
+                  ? `Show top ${INITIAL_VISIBLE_COUNT} questions`
+                  : `Show ${hiddenCount} more question${hiddenCount === 1 ? '' : 's'}`}
+              </button>
+            </div>
           )}
-        </>
+        </div>
       )}
-    </section>
+    </div>
   );
 };

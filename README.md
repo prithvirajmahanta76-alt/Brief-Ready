@@ -9,6 +9,19 @@ BriefReady converts unstructured client messages (from chat or email) into a str
 
 ---
 
+## Screenshots
+
+### Start Screen (Desktop 1440px)
+![BriefReady Start Screen](docs/screenshots/after-start-1440.png)
+
+### Review Workspace (Desktop 1440px)
+![BriefReady Review Workspace](docs/screenshots/after-1440.png)
+
+### Mobile Layout (360px)
+![BriefReady Mobile Layout](docs/screenshots/after-360.png)
+
+---
+
 ## Core Promise & Evidence Lock
 
 | Label | Meaning | Rule |

@@ -1,27 +1,18 @@
 import React, { useState } from 'react';
-import { ClipboardCheck, Copy, Check, Download, Plus, Trash2 } from 'lucide-react';
 import type { BriefSection, ChecklistItem } from '../engine/types';
 
-interface BriefAndChecklistPanelProps {
+interface BriefPanelProps {
   sections: BriefSection[];
   checklist: ChecklistItem[];
   onUpdateSection: (sectionId: string, content: string) => void;
-  onToggleChecklist: (itemId: string) => void;
-  onAddChecklistItem: (text: string) => void;
-  onRemoveChecklistItem: (itemId: string) => void;
 }
 
-export const BriefAndChecklistPanel: React.FC<BriefAndChecklistPanelProps> = ({
+export const BriefPanel: React.FC<BriefPanelProps> = ({
   sections,
   checklist,
   onUpdateSection,
-  onToggleChecklist,
-  onAddChecklistItem,
-  onRemoveChecklistItem,
 }) => {
-  const [activeTab, setActiveTab] = useState<'brief' | 'checklist'>('brief');
   const [copied, setCopied] = useState(false);
-  const [newTask, setNewTask] = useState('');
 
   const buildMarkdown = () => {
     const briefMd = sections.map((s) => `## ${s.title}\n\n${s.content}`).join('\n\n');
@@ -47,6 +38,52 @@ export const BriefAndChecklistPanel: React.FC<BriefAndChecklistPanelProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  return (
+    <div>
+      <div className="pane-header">
+        <p className="meta-text">Generated only from the structured findings list.</p>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleCopyBrief}>
+            {copied ? 'Copied' : 'Copy Markdown'}
+          </button>
+          <button type="button" className="btn btn-outlined btn-sm" onClick={handleDownloadMarkdown}>
+            Export .md
+          </button>
+        </div>
+      </div>
+
+      <div className="row-list">
+        {sections.map((section) => (
+          <div key={section.id} className="row-item">
+            <h3 className="row-title">{section.title}</h3>
+            <textarea
+              className="brief-textarea"
+              value={section.content}
+              onChange={(e) => onUpdateSection(section.id, e.target.value)}
+              aria-label={section.title}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+interface ChecklistPanelProps {
+  checklist: ChecklistItem[];
+  onToggleChecklist: (itemId: string) => void;
+  onAddChecklistItem: (text: string) => void;
+  onRemoveChecklistItem: (itemId: string) => void;
+}
+
+export const ChecklistPanel: React.FC<ChecklistPanelProps> = ({
+  checklist,
+  onToggleChecklist,
+  onAddChecklistItem,
+  onRemoveChecklistItem,
+}) => {
+  const [newTask, setNewTask] = useState('');
+
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTask.trim()) return;
@@ -55,97 +92,42 @@ export const BriefAndChecklistPanel: React.FC<BriefAndChecklistPanelProps> = ({
   };
 
   return (
-    <section className="card" aria-labelledby="brief-heading">
-      <div className="card-header">
-        <h2 id="brief-heading" className="card-title">
-          <ClipboardCheck size={18} aria-hidden="true" />
-          Editable Brief &amp; Checklist
-        </h2>
-        <div style={{ display: 'flex', gap: '0.45rem' }}>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyBrief}>
-            {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-            {copied ? 'Copied!' : 'Copy Brief'}
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={handleDownloadMarkdown}>
-            <Download size={14} aria-hidden="true" />
-            Export .md
-          </button>
-        </div>
-      </div>
-
-      <div className="tab-bar" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'brief'}
-          className={`tab-btn ${activeTab === 'brief' ? 'active' : ''}`}
-          onClick={() => setActiveTab('brief')}
-        >
-          Project Brief ({sections.length})
+    <div>
+      <form onSubmit={handleAddTask} className="answer-row" style={{ marginBottom: '16px' }}>
+        <input
+          type="text"
+          className="text-input"
+          placeholder="Add checklist item..."
+          value={newTask}
+          onChange={(e) => setNewTask(e.target.value)}
+          aria-label="New checklist item"
+        />
+        <button type="submit" className="btn btn-outlined btn-sm">
+          Add item
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'checklist'}
-          className={`tab-btn ${activeTab === 'checklist' ? 'active' : ''}`}
-          onClick={() => setActiveTab('checklist')}
-        >
-          Action Checklist ({checklist.filter((c) => c.completed).length}/{checklist.length})
-        </button>
-      </div>
+      </form>
 
-      {activeTab === 'brief' ? (
-        <div>
-          {sections.map((section) => (
-            <div key={section.id} className="brief-section">
-              <h4>{section.title}</h4>
-              <textarea
-                className="brief-textarea"
-                value={section.content}
-                onChange={(e) => onUpdateSection(section.id, e.target.value)}
-                aria-label={section.title}
-              />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div>
-          <form onSubmit={handleAddTask} className="answer-row" style={{ marginBottom: '0.75rem' }}>
+      <div className="row-list">
+        {checklist.map((item) => (
+          <div key={item.id} className={`checklist-row ${item.completed ? 'completed' : ''}`}>
             <input
-              type="text"
-              className="text-input"
-              placeholder="Add checklist item..."
-              value={newTask}
-              onChange={(e) => setNewTask(e.target.value)}
-              aria-label="New checklist item"
+              type="checkbox"
+              checked={item.completed}
+              onChange={() => onToggleChecklist(item.id)}
+              aria-label={item.text}
             />
-            <button type="submit" className="btn btn-primary btn-sm">
-              <Plus size={14} aria-hidden="true" />
-              Add
+            <span style={{ flex: 1, fontSize: 'var(--text-sm)' }}>{item.text}</span>
+            <button
+              type="button"
+              className="btn btn-plain btn-sm"
+              onClick={() => onRemoveChecklistItem(item.id)}
+              aria-label={`Remove ${item.text}`}
+            >
+              Remove
             </button>
-          </form>
-
-          {checklist.map((item) => (
-            <div key={item.id} className={`checklist-item ${item.completed ? 'completed' : ''}`}>
-              <input
-                type="checkbox"
-                checked={item.completed}
-                onChange={() => onToggleChecklist(item.id)}
-                aria-label={item.text}
-              />
-              <span style={{ flex: 1, fontSize: '0.86rem' }}>{item.text}</span>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => onRemoveChecklistItem(item.id)}
-                aria-label={`Remove ${item.text}`}
-              >
-                <Trash2 size={13} aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 };

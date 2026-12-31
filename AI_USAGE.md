@@ -17,6 +17,8 @@ AI coding tools, including **Google Antigravity**, were used during the developm
 | `react` | ^19.0.0 | MIT | UI component rendering |
 | `react-dom` | ^19.0.0 | MIT | DOM bindings for React |
 | `lucide-react` | ^0.475.0 | ISC | Inline SVG UI icons |
+| `@fontsource/ibm-plex-sans` | ^5.x | OFL-1.1 | Self-hosted interface font (weights 400, 600) |
+| `@fontsource/source-serif-4` | ^5.x | OFL-1.1 | Self-hosted request and quote font (weights 400, 600) |
 | `express` | ^5.x | MIT | Optional local HTTP server (`127.0.0.1` only) |
 | `cors` | ^2.x | MIT | Localhost CORS header handling |
 

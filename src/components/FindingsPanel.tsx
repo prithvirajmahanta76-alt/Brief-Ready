@@ -1,16 +1,4 @@
 import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  HelpCircle,
-  AlertCircle,
-  FileQuestion,
-  Lock,
-  Plus,
-  Search,
-  Trash2,
-  Edit3,
-  Link2,
-} from 'lucide-react';
 import type { Classification, Finding, FindingCategory, SourceSpan } from '../engine/types';
 
 interface FindingsPanelProps {
@@ -95,108 +83,98 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
   };
 
   return (
-    <section className="card" aria-labelledby="findings-heading">
-      <div className="card-header">
-        <h2 id="findings-heading" className="card-title">
-          <Lock size={18} aria-hidden="true" />
-          Findings &amp; Evidence Lock
-        </h2>
+    <div>
+      <div className="pane-header">
+        <p className="meta-text">
+          Confirmed means the request or client reply states it, not that it is feasible or agreed.
+        </p>
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-outlined btn-sm"
           onClick={() => setShowAddForm((v) => !v)}
         >
-          <Plus size={14} aria-hidden="true" />
-          Add Note
+          Add note
         </button>
       </div>
 
-      <p className="finding-detail" style={{ marginBottom: '0.75rem', fontSize: '0.78rem' }}>
-        <strong>Confirmed</strong> means the request or client reply states it — not that it is
-        feasible or contractually agreed. Items typed by you are labelled{' '}
-        <strong>Added by you</strong> and cannot be marked Confirmed without client words.
-      </p>
-
       {pendingSelection && (
-        <div className="warning-banner" style={{ marginBottom: '0.75rem', background: 'var(--teal-50)', borderColor: '#5eead4', color: 'var(--teal-700)' }}>
-          <Link2 size={15} aria-hidden="true" />
-          <span>
-            Selected text: &ldquo;{pendingSelection.quote}&rdquo; [{pendingSelection.startOffset}:
-            {pendingSelection.endOffset}]. Click <strong>Confirm with Selection</strong> on any item below.
-          </span>
+        <div className="notice-bar" style={{ marginBottom: '16px' }}>
+          Selected text: &ldquo;{pendingSelection.quote}&rdquo; [{pendingSelection.startOffset}:
+          {pendingSelection.endOffset}]. Choose <strong>Confirm with selection</strong> on any item
+          below.
         </div>
       )}
 
       {showAddForm && (
-        <form className="brief-section" onSubmit={handleAddSubmit} style={{ marginBottom: '0.9rem' }}>
-          <h4>Add Note (labelled &ldquo;Added by you&rdquo;, Unclear until client confirms)</h4>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <input
-              type="text"
-              className="text-input"
-              placeholder="Requirement or note (e.g., Clarify hosting provider)"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              aria-label="Manual note title"
-            />
-            <input
-              type="text"
-              className="text-input"
-              placeholder="Details or context (optional)"
-              value={newDetail}
-              onChange={(e) => setNewDetail(e.target.value)}
-              aria-label="Manual note details"
-            />
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <select
-                className="select-sm"
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value as FindingCategory)}
-                aria-label="Manual note category"
-              >
-                <option value="pages">Pages</option>
-                <option value="features">Features</option>
-                <option value="deadline">Deadline</option>
-                <option value="content">Content</option>
-                <option value="responsibilities">Responsibilities</option>
-                <option value="hosting">Hosting</option>
-                <option value="budget">Budget</option>
-                <option value="acceptance">Acceptance</option>
-                <option value="exclusion">Exclusion</option>
-              </select>
-              <button type="submit" className="btn btn-primary btn-sm">
-                Save Note
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setShowAddForm(false)}
-              >
-                Cancel
-              </button>
-            </div>
+        <form className="inline-form" onSubmit={handleAddSubmit}>
+          <span className="row-title">Add note (labelled Added by you)</span>
+          <input
+            type="text"
+            className="text-input"
+            placeholder="Requirement or note (e.g., Clarify hosting provider)"
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            aria-label="Manual note title"
+          />
+          <input
+            type="text"
+            className="text-input"
+            placeholder="Details or context (optional)"
+            value={newDetail}
+            onChange={(e) => setNewDetail(e.target.value)}
+            aria-label="Manual note details"
+          />
+          <div className="row-actions">
+            <select
+              className="select-control"
+              value={newCategory}
+              onChange={(e) => setNewCategory(e.target.value as FindingCategory)}
+              aria-label="Manual note category"
+            >
+              <option value="pages">Pages</option>
+              <option value="features">Features</option>
+              <option value="deadline">Deadline</option>
+              <option value="content">Content</option>
+              <option value="responsibilities">Responsibilities</option>
+              <option value="hosting">Hosting</option>
+              <option value="budget">Budget</option>
+              <option value="acceptance">Acceptance</option>
+              <option value="exclusion">Exclusion</option>
+            </select>
+            <button type="submit" className="btn btn-primary btn-sm">
+              Save note
+            </button>
+            <button
+              type="button"
+              className="btn btn-plain btn-sm"
+              onClick={() => setShowAddForm(false)}
+            >
+              Cancel
+            </button>
           </div>
         </form>
       )}
 
-      <div className="tab-bar" role="tablist" aria-label="Filter findings by label">
+      <div className="sub-filter-bar" role="tablist" aria-label="Filter findings by label">
         {(['all', 'confirmed', 'unclear', 'missing', 'not_classified'] as const).map((tab) => (
           <button
             key={tab}
             type="button"
             role="tab"
             aria-selected={filter === tab}
-            className={`tab-btn ${filter === tab ? 'active' : ''}`}
+            className={`filter-btn ${filter === tab ? 'active' : ''}`}
             onClick={() => setFilter(tab)}
           >
-            {classificationLabel(tab as Classification)} ({counts[tab]})
+            {tab === 'all' ? 'All' : classificationLabel(tab)} ({counts[tab]})
           </button>
         ))}
       </div>
 
-      <div className="finding-list">
+      <div className="row-list">
         {visibleFindings.length === 0 ? (
-          <p className="finding-detail">No findings with this label.</p>
+          <p className="row-detail" style={{ padding: '16px 0' }}>
+            No findings with this label.
+          </p>
         ) : (
           visibleFindings.map((f) => {
             const isSelected = selectedFindingId === f.id;
@@ -205,27 +183,19 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
             return (
               <article
                 key={f.id}
-                className={`finding-card ${isSelected ? 'selected' : ''}`}
+                className={`row-item ${isSelected ? 'selected' : ''}`}
                 data-testid={`finding-${f.classification}`}
               >
-                <div className="finding-top">
-                  <div className="finding-badges">
-                    <span className={`badge badge-${f.classification}`}>
-                      {f.classification === 'confirmed' && <CheckCircle2 size={12} aria-hidden="true" />}
-                      {f.classification === 'unclear' && <HelpCircle size={12} aria-hidden="true" />}
-                      {f.classification === 'missing' && <AlertCircle size={12} aria-hidden="true" />}
-                      {f.classification === 'not_classified' && <FileQuestion size={12} aria-hidden="true" />}
-                      {classificationLabel(f.classification)}
-                    </span>
-                    <span className="badge badge-category">{f.category}</span>
-                    <span className={`badge ${f.origin === 'added_by_you' ? 'badge-manual' : 'badge-category'}`}>
-                      {originLabel(f.origin)}
-                    </span>
-                  </div>
+                <div className="row-meta">
+                  <span className={`status-label status-${f.classification}`}>
+                    {classificationLabel(f.classification)}
+                  </span>
+                  <span className="meta-tag">{f.category}</span>
+                  <span className="meta-tag">• {originLabel(f.origin)}</span>
                 </div>
 
                 {isEditing ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.4rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <input
                       type="text"
                       className="text-input"
@@ -240,21 +210,21 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
                       onChange={(e) => setEditDetail(e.target.value)}
                       aria-label="Edit finding detail"
                     />
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <div className="row-actions">
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => saveEdit(f.id)}>
                         Save
                       </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingId(null)}>
+                      <button type="button" className="btn btn-plain btn-sm" onClick={() => setEditingId(null)}>
                         Cancel
                       </button>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <h3 className="finding-title">{f.title}</h3>
-                    <p className="finding-detail">{f.detail}</p>
-                    {f.reason && f.classification !== 'confirmed' && (
-                      <p className="finding-detail" style={{ color: 'var(--amber-700)', marginTop: '0.25rem' }}>
+                    <h3 className="row-title">{f.title}</h3>
+                    <p className="row-detail">{f.detail}</p>
+                    {f.reason && f.reason !== f.detail && f.classification !== 'confirmed' && (
+                      <p className="row-detail" style={{ marginTop: '4px' }}>
                         {f.reason}
                       </p>
                     )}
@@ -265,11 +235,10 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
                   <div>
                     <button
                       type="button"
-                      className="source-quote-btn"
+                      className="quote-btn"
                       onClick={() => onSelectSpan(f.id, f.sourceSpan)}
-                      title="Highlight exact phrase in original request"
+                      title="Highlight exact phrase in client request"
                     >
-                      <Search size={12} aria-hidden="true" />
                       Client request: &ldquo;{f.sourceSpan.quote}&rdquo; [{f.sourceSpan.startOffset}:
                       {f.sourceSpan.endOffset}]
                     </button>
@@ -277,17 +246,18 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
                 )}
 
                 {f.origin === 'client_reply' && f.replySpan && (
-                  <p className="finding-detail" style={{ color: 'var(--teal-700)', marginTop: '0.35rem' }}>
-                    <strong>Client reply [{f.replySpan.startOffset}:{f.replySpan.endOffset}]:</strong>{' '}
-                    &ldquo;{f.replySpan.quote}&rdquo;
+                  <p className="row-detail" style={{ marginTop: '6px', fontFamily: 'var(--font-serif)' }}>
+                    Client reply [{f.replySpan.startOffset}:{f.replySpan.endOffset}]: &ldquo;
+                    {f.replySpan.quote}&rdquo;
                   </p>
                 )}
 
-                <div className="finding-actions">
-                  <label style={{ fontSize: '0.76rem', color: 'var(--slate-500)' }}>
-                    Label:{' '}
+                <div className="row-actions">
+                  <label className="meta-text">
+                    Label{' '}
                     <select
-                      className="select-sm"
+                      className="select-control"
+                      style={{ height: '30px', fontSize: '12px' }}
                       value={f.classification}
                       onChange={(e) => onReclassify(f.id, e.target.value as Classification)}
                       aria-label={`Change label for ${f.title}`}
@@ -301,29 +271,27 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
                   {pendingSelection && f.classification !== 'confirmed' && (
                     <button
                       type="button"
-                      className="btn btn-primary btn-sm"
+                      className="btn btn-outlined btn-sm"
                       onClick={() => onConfirmWithSelection(f.id, pendingSelection)}
                     >
-                      <Link2 size={12} aria-hidden="true" />
-                      Confirm with Selection
+                      Confirm with selection
                     </button>
                   )}
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
+                    className="btn btn-plain btn-sm"
                     onClick={() => startEdit(f)}
                     aria-label={`Edit ${f.title}`}
                   >
-                    <Edit3 size={12} aria-hidden="true" />
                     Edit
                   </button>
                   <button
                     type="button"
-                    className="btn btn-ghost btn-sm"
+                    className="btn btn-plain btn-sm"
                     onClick={() => onDeleteFinding(f.id)}
                     aria-label={`Remove ${f.title}`}
                   >
-                    <Trash2 size={12} aria-hidden="true" />
+                    Remove
                   </button>
                 </div>
               </article>
@@ -331,6 +299,6 @@ export const FindingsPanel: React.FC<FindingsPanelProps> = ({
           })
         )}
       </div>
-    </section>
+    </div>
   );
 };

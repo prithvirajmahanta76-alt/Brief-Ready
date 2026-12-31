@@ -1,17 +1,20 @@
 import React from 'react';
-import { FileText } from 'lucide-react';
-import type { SourceSpan } from '../engine/types';
+import type { EvidenceLockReport, SourceSpan } from '../engine/types';
 
 interface SourceViewerProps {
   requestText: string;
   activeSpan: SourceSpan | null;
+  evidenceLock: EvidenceLockReport;
   onTextSelection?: (selection: { startOffset: number; endOffset: number; quote: string } | null) => void;
+  onEditRequest: () => void;
 }
 
 export const SourceViewer: React.FC<SourceViewerProps> = ({
   requestText,
   activeSpan,
+  evidenceLock,
   onTextSelection,
+  onEditRequest,
 }) => {
   const handleMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!onTextSelection) return;
@@ -66,18 +69,16 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
   };
 
   return (
-    <section className="card" aria-labelledby="source-viewer-heading">
-      <div className="card-header">
-        <h2 id="source-viewer-heading" className="card-title">
-          <FileText size={18} aria-hidden="true" />
-          Original Client Request (Evidence Source)
+    <aside className="sticky-pane" aria-labelledby="source-viewer-heading">
+      <div className="pane-header">
+        <h2 id="source-viewer-heading" className="pane-title">
+          Client request
         </h2>
-        {activeSpan && (
-          <span className="badge badge-confirmed">
-            Tracing [{activeSpan.startOffset}:{activeSpan.endOffset}]
-          </span>
-        )}
+        <button type="button" className="btn btn-outlined btn-sm" onClick={onEditRequest}>
+          Edit request
+        </button>
       </div>
+
       <div
         className="source-viewer"
         role="region"
@@ -86,9 +87,22 @@ export const SourceViewer: React.FC<SourceViewerProps> = ({
       >
         {renderHighlightedText()}
       </div>
-      <p className="finding-detail" style={{ marginTop: '0.5rem', fontSize: '0.76rem' }}>
-        Tip: Select any words above to link them as supporting evidence for an item.
-      </p>
-    </section>
+
+      <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <p className="meta-text">
+          Select words above to link them as supporting evidence for an unclear or missing item.
+        </p>
+        <p className="meta-text">
+          Evidence lock: {evidenceLock.passed ? 'verified' : 'sanitized'} (
+          {evidenceLock.clientRequestConfirmed} from request, {evidenceLock.clientReplyConfirmed}{' '}
+          from replies)
+        </p>
+        {activeSpan && (
+          <p className="meta-text">
+            Highlighted characters {activeSpan.startOffset}–{activeSpan.endOffset}
+          </p>
+        )}
+      </div>
+    </aside>
   );
 };
